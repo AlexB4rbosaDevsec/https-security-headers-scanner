@@ -1,0 +1,210 @@
+name: Security Code Review
+
+on:
+pull_request:
+branches:
+- main
+
+push:
+branches:
+- main
+
+permissions:
+contents: read
+security-events: write
+pull-requests: write
+
+concurrency:
+group: security-review-${{ github.workflow }}-${{ github.ref }}
+cancel-in-progress: true
+
+jobs:
+
+# ============================================================
+
+# 1. Unit Tests
+
+# ============================================================
+
+tests:
+name: Run Python Tests
+runs-on: ubuntu-latest
+
+```
+steps:
+
+  - name: Checkout repository
+    uses: actions/checkout@v6
+
+  - name: Set up Python
+    uses: actions/setup-python@v6
+    with:
+      python-version: "3.12"
+      cache: pip
+
+  - name: Install dependencies
+    run: |
+      python -m pip install --upgrade pip
+      python -m pip install -r requirements.txt
+      python -m pip install pytest
+
+  - name: Run test suite
+    run: |
+      python -m pytest -v
+```
+
+# ============================================================
+
+# 2. Static Analysis
+
+# ============================================================
+
+static-analysis:
+name: Static Security Analysis
+runs-on: ubuntu-latest
+
+```
+steps:
+
+  - name: Checkout repository
+    uses: actions/checkout@v6
+
+  - name: Set up Python
+    uses: actions/setup-python@v6
+    with:
+      python-version: "3.12"
+
+  - name: Install analysis tools
+    run: |
+      python -m pip install --upgrade pip
+      python -m pip install bandit ruff
+
+  - name: Run Ruff
+    run: |
+      ruff check .
+
+  - name: Run Bandit
+    run: |
+      bandit -r src main.py -f txt
+```
+
+# ============================================================
+
+# 3. Dependency Vulnerability Scan
+
+# ============================================================
+
+dependency-security:
+name: Dependency Security Scan
+runs-on: ubuntu-latest
+
+```
+steps:
+
+  - name: Checkout repository
+    uses: actions/checkout@v6
+
+  - name: Set up Python
+    uses: actions/setup-python@v6
+    with:
+      python-version: "3.12"
+
+  - name: Install dependencies
+    run: |
+      python -m pip install --upgrade pip
+      python -m pip install -r requirements.txt
+      python -m pip install pip-audit
+
+  - name: Audit Python dependencies
+    run: |
+      pip-audit
+```
+
+# ============================================================
+
+# 4. Dependency Review
+
+# ============================================================
+
+dependency-review:
+name: GitHub Dependency Review
+if: github.event_name == 'pull_request'
+runs-on: ubuntu-latest
+
+```
+steps:
+
+  - name: Checkout repository
+    uses: actions/checkout@v6
+
+  - name: Dependency Review
+    uses: actions/dependency-review-action@v4
+    with:
+      comment-summary-in-pr: always
+      fail-on-severity: high
+```
+
+# ============================================================
+
+# 5. CodeQL Security Analysis
+
+# ============================================================
+
+codeql:
+name: CodeQL Security Analysis
+runs-on: ubuntu-latest
+
+```
+steps:
+
+  - name: Checkout repository
+    uses: actions/checkout@v6
+
+  - name: Initialize CodeQL
+    uses: github/codeql-action/init@v4
+    with:
+      languages: python
+      build-mode: none
+
+  - name: Perform CodeQL Analysis
+    uses: github/codeql-action/analyze@v4
+    with:
+      category: "/language:python"
+```
+
+# ============================================================
+
+# 6. Security Gate
+
+# ============================================================
+
+security-gate:
+name: Security Gate
+needs:
+- tests
+- static-analysis
+- dependency-security
+- dependency-review
+- codeql
+
+```
+runs-on: ubuntu-latest
+
+steps:
+
+  - name: Security Review Passed
+    run: |
+      echo "=============================================="
+      echo "       SECURITY CODE REVIEW PASSED"
+      echo "=============================================="
+      echo ""
+      echo "✓ Unit tests passed"
+      echo "✓ Static analysis passed"
+      echo "✓ Bandit security analysis passed"
+      echo "✓ Dependency audit passed"
+      echo "✓ Dependency review passed"
+      echo "✓ CodeQL analysis completed"
+      echo ""
+      echo "No blocking security issues were detected."
+      echo "=============================================="
+```
